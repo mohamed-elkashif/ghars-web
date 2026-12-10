@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.mohamedelkashif.ghars",
+    "sha256_cert_fingerprints": ["DF:51:BD:93:A0:D7:77:6F:38:85:A2:3A:A0:D1:D4:CF:3E:C9:84:71:9D:40:33:1E:50:34:4B:42:8F:86:88:09"]
+  }
+}]
