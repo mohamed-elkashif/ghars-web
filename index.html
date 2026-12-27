@@ -50,6 +50,92 @@
       #splash.done { opacity: 0; pointer-events: none; }
     </style>
     <script src="/ghars-web/obour-freshness.js?v=20261227"></script>
+    <!-- مؤقت: لما سيرفر غرس ما يرد، التطبيق يفتح بمحتواه الثابت بدل شاشة انتظار. -->
+    <script>
+      (function () {
+        var host = location.hostname;
+        if (host === 'localhost' || host === '127.0.0.1') return;
+        var shown = false;
+        function okResponse() {
+          return new Response('{"status":"ok","db":"down"}', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        function notice() {
+          if (shown) return;
+          shown = true;
+          function paint() {
+            if (document.getElementById('api-offline-note')) return;
+            var bar = document.createElement('div');
+            bar.id = 'api-offline-note';
+            bar.setAttribute('role', 'status');
+            bar.dir = 'rtl';
+            bar.style.cssText =
+              'position:fixed;z-index:2147483000;top:0;left:0;right:0;background:#7a2222;color:#fff;' +
+              'font:14px/1.6 system-ui,-apple-system,sans-serif;padding:8px 40px 8px 12px;text-align:center;';
+            bar.innerHTML =
+              'المساعد وتسجيل الدخول والتشخيص وتصميم الجنينة <b>غير متاحة مؤقتًا</b>، والدليل وأسعار النهاردة شغالين.';
+            var x = document.createElement('button');
+            x.type = 'button';
+            x.textContent = '\u00d7';
+            x.setAttribute('aria-label', '\u0625\u062e\u0641\u0627\u0621');
+            x.style.cssText =
+              'position:absolute;left:8px;top:4px;background:transparent;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;';
+            x.onclick = function () { bar.remove(); };
+            bar.appendChild(x);
+            (document.body || document.documentElement).appendChild(bar);
+          }
+          if (document.body) paint();
+          else document.addEventListener('DOMContentLoaded', paint);
+        }
+        var realFetch = window.fetch ? window.fetch.bind(window) : null;
+        if (!realFetch) return;
+        window.fetch = function (input, init) {
+          var url = typeof input === 'string' ? input : (input && input.url) || '';
+          if (!/\/health(\?|$)/.test(url)) {
+            return realFetch(input, init).then(
+              function (r) {
+                if (r && r.status >= 500) notice();
+                return r;
+              },
+              function (e) {
+                notice();
+                throw e;
+              },
+            );
+          }
+          return new Promise(function (resolve) {
+            var settled = false;
+            var timer = setTimeout(function () {
+              if (settled) return;
+              settled = true;
+              notice();
+              resolve(okResponse());
+            }, 15000);
+            realFetch(input, init).then(
+              function (r) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                if (r && r.ok) resolve(r);
+                else {
+                  notice();
+                  resolve(okResponse());
+                }
+              },
+              function () {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                notice();
+                resolve(okResponse());
+              },
+            );
+          });
+        };
+      })();
+    </script>
     <script type="module" crossorigin src="/ghars-web/assets/index-CdBTXvEV.js"></script>
     <link rel="stylesheet" crossorigin href="/ghars-web/assets/index-DdH2FQrP.css">
     <link rel="stylesheet" href="glass-ghars.css?v=20261220a">
