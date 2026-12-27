@@ -94,6 +94,19 @@
         if (!realFetch) return;
         window.fetch = function (input, init) {
           var url = typeof input === 'string' ? input : (input && input.url) || '';
+          if (/ghars-obour-prices\.[^/]*workers\.dev/.test(url)) {
+            return new Promise(function (resolve, reject) {
+              var ctl = new AbortController();
+              var timer = setTimeout(function () {
+                ctl.abort();
+                reject(new Error('prices-timeout'));
+              }, 5000);
+              realFetch(input, Object.assign({}, init, { signal: ctl.signal })).then(
+                function (r) { clearTimeout(timer); resolve(r); },
+                function (e) { clearTimeout(timer); reject(e); },
+              );
+            });
+          }
           if (!/\/health(\?|$)/.test(url)) {
             return realFetch(input, init).then(
               function (r) {
@@ -113,7 +126,7 @@
               settled = true;
               notice();
               resolve(okResponse());
-            }, 8000);
+            }, 5000);
             realFetch(input, init).then(
               function (r) {
                 if (settled) return;
