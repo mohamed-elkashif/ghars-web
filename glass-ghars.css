@@ -1,6 +1,6 @@
 /* غَرْس — سكين زجاجي. يُحمّل بعد ستايل التطبيق، وبيغذّي متغيراته بدل ما يغطيها. */
 :root{
-  --card: rgba(255,255,255,.58);
+  --card: rgba(255,255,255,.40);
   --glass-line: rgba(46,107,67,.16);
   --shadow: 0 1px 2px rgba(20, 67, 44, .05), 0 10px 28px rgba(20, 67, 44, .10);
 }
@@ -24,14 +24,14 @@ body {
 .quick-steps li, .exports-standard, .guide-footnote {
   background: var(--card);
   border-color: var(--glass-line);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .6);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .85);
+  -webkit-backdrop-filter: blur(24px) saturate(1.75);
+  backdrop-filter: blur(24px) saturate(1.75);
 }
 
 /* شريط الزائر */
 .guest-bar {
-  background: rgba(255,255,255,.44);
+  background: rgba(255,255,255,.34);
   border-color: var(--glass-line);
   box-shadow: 0 6px 18px rgba(20, 67, 44, .06);
   -webkit-backdrop-filter: blur(12px) saturate(1.15);
@@ -43,10 +43,10 @@ body {
   padding: 12px 6px;
   border: 1px solid rgba(46,107,67,.16);
   border-radius: 20px;
-  background: rgba(255,255,255,.46);
+  background: rgba(255,255,255,.34);
   box-shadow: 0 8px 22px rgba(20, 67, 44, .08), inset 0 1px 0 rgba(255, 255, 255, .7);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.75);
+  backdrop-filter: blur(24px) saturate(1.75);
 }
 .launcher-ic {
   border: 1px solid rgba(255, 255, 255, .55);
@@ -55,7 +55,7 @@ body {
 
 /* الشريط السفلي */
 .bottom-nav {
-  background: rgba(255,255,255,.62);
+  background: rgba(255,255,255,.50);
   border-top: 1px solid rgba(255, 255, 255, .78);
   box-shadow: 0 -6px 24px rgba(20, 67, 44, .08);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
@@ -64,6 +64,6 @@ body {
 
 /* عناصر تفاعلية: زجاج خفيف بدل الأبيض الصريح (الحالات النشطة بقت زي ما هي) */
 .tabs button, .region-chip, .home-nav a, input, select, textarea, .region-select {
-  background: rgba(255,255,255,.70);
+  background: rgba(255,255,255,.54);
   border-color: var(--glass-line);
 }
