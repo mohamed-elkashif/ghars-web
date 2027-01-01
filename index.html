@@ -47,106 +47,128 @@
       
       
       
+      #boot-fail {
+        position: fixed; inset: 0; z-index: 10000;
+        display: flex; align-items: center; justify-content: center;
+        padding: 24px; background: #ccdac9; color: #16462b;
+        font-family: "Kufi", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        text-align: center;
+      }
+      #boot-fail[hidden] { display: none; }
+      #boot-fail .boot-card { max-width: 22rem; }
+      #boot-fail p { margin: 0 0 10px; font-size: 17px; line-height: 1.8; }
+      #boot-fail .boot-hint { font-size: 14px; color: #3f5a49; }
+      #boot-fail button {
+        margin-top: 8px; padding: 12px 22px; border: 0; border-radius: 12px;
+        background: #1c5535; color: #fff; font-size: 16px; font-family: inherit; cursor: pointer;
+      }
       #splash.done { opacity: 0; pointer-events: none; }
     </style>
     <script src="/ghars-web/obour-freshness.js?v=20261227"></script>
-    <!-- مؤقت: لما سيرفر غرس ما يرد، التطبيق يفتح بمحتواه الثابت بدل شاشة انتظار. -->
+    <!-- السيرفر المجاني بينام، وأول طلب بعد النوم بياخد لحد ٣٠ ثانية. الشريط هنا بيقول «بنصحّي السيرفر»
+         وبيشيل نفسه أول ما /health يرد، ومش بيرجّع أي رد مزيف للجنة التطبيق. -->
     <script>
       (function () {
         var host = location.hostname;
         if (host === 'localhost' || host === '127.0.0.1') return;
-        var shown = false;
-        function okResponse() {
-          return new Response('{"status":"ok","db":"down"}', {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-        function notice() {
-          if (shown) return;
-          shown = true;
-          function paint() {
-            if (document.getElementById('api-offline-note')) return;
-            var bar = document.createElement('div');
-            bar.id = 'api-offline-note';
-            bar.setAttribute('role', 'status');
-            bar.dir = 'rtl';
-            bar.style.cssText =
-              'position:relative;z-index:2147483000;background:#7a2222;color:#fff;' +
-              'font:14px/1.6 system-ui,-apple-system,sans-serif;padding:8px 40px 8px 12px;text-align:center;';
-            bar.innerHTML =
-              'المساعد وتسجيل الدخول والتشخيص وتصميم الجنينة <b>غير متاحة مؤقتًا</b>، والدليل وأسعار النهاردة شغالين.';
-            var x = document.createElement('button');
-            x.type = 'button';
-            x.textContent = '\u00d7';
-            x.setAttribute('aria-label', '\u0625\u062e\u0641\u0627\u0621');
-            x.style.cssText =
-              'position:absolute;left:8px;top:4px;background:transparent;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;';
-            x.onclick = function () { bar.remove(); };
-            bar.appendChild(x);
-            var host = document.body || document.documentElement;
-            host.insertBefore(bar, host.firstChild);
-          }
-          if (document.body) paint();
-          else document.addEventListener('DOMContentLoaded', paint);
-        }
         var realFetch = window.fetch ? window.fetch.bind(window) : null;
         if (!realFetch) return;
+
+        var SLOW_MS = 45000;
+        var RECHECK_MS = 15000;
+        var bar = null;
+        var slowTimer = null;
+        var recheck = null;
+
+        function removeBar() {
+          if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+          bar = null;
+          if (recheck) { clearInterval(recheck); recheck = null; }
+        }
+
+        function paint() {
+          if (bar) return bar;
+          if (!document.body) return null;
+          bar = document.createElement('div');
+          bar.id = 'api-offline-note';
+          bar.setAttribute('role', 'status');
+          bar.dir = 'rtl';
+          bar.style.cssText =
+            'position:relative;z-index:2147483000;background:#4a3b1f;color:#fff;' +
+            'font:14px/1.6 system-ui,-apple-system,sans-serif;padding:8px 40px 8px 12px;text-align:center;';
+
+          var label = document.createElement('span');
+          label.textContent = 'بنصحّي السيرفر… الدليل وأسعار النهارده شغالين من غير إنترنت، والمساعد هيرجع أول ما يرد.';
+
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'إعادة المحاولة';
+          retry.style.cssText =
+            'margin-inline-start:10px;background:#fff;color:#4a3b1f;border:0;border-radius:8px;' +
+            'padding:4px 10px;font:inherit;font-weight:700;cursor:pointer;';
+          retry.onclick = function () {
+            retry.disabled = true;
+            retry.textContent = 'بنجرّب…';
+            probe();
+          };
+
+          var x = document.createElement('button');
+          x.type = 'button';
+          x.textContent = '\u00d7';
+          x.setAttribute('aria-label', 'إخفاء');
+          x.style.cssText =
+            'position:absolute;left:8px;top:4px;background:transparent;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;';
+          x.onclick = removeBar;
+
+          bar.appendChild(label);
+          bar.appendChild(retry);
+          bar.appendChild(x);
+          document.body.insertBefore(bar, document.body.firstChild);
+          if (!recheck) recheck = setInterval(probe, RECHECK_MS);
+          return bar;
+        }
+
+        function probe() {
+          realFetch('/health', { cache: 'no-store' }).then(
+            function (r) {
+              if (r && r.ok) removeBar();
+              else paint();
+            },
+            function () { paint(); },
+          );
+        }
+
+        function armSlow() {
+          if (slowTimer) return;
+          slowTimer = setTimeout(function () {
+            slowTimer = null;
+            paint();
+          }, SLOW_MS);
+        }
+
         window.fetch = function (input, init) {
           var url = typeof input === 'string' ? input : (input && input.url) || '';
-          if (/ghars-obour-prices\.[^/]*workers\.dev/.test(url)) {
-            return new Promise(function (resolve, reject) {
-              var ctl = new AbortController();
-              var timer = setTimeout(function () {
-                ctl.abort();
-                reject(new Error('prices-timeout'));
-              }, 5000);
-              realFetch(input, Object.assign({}, init, { signal: ctl.signal })).then(
-                function (r) { clearTimeout(timer); resolve(r); },
-                function (e) { clearTimeout(timer); reject(e); },
-              );
-            });
-          }
-          if (!/\/health(\?|$)/.test(url)) {
-            return realFetch(input, init).then(
-              function (r) {
-                if (r && r.status >= 500) notice();
-                return r;
-              },
-              function (e) {
-                notice();
-                throw e;
-              },
-            );
-          }
-          return new Promise(function (resolve) {
-            var settled = false;
-            var timer = setTimeout(function () {
-              if (settled) return;
-              settled = true;
-              notice();
-              resolve(okResponse());
-            }, 5000);
-            realFetch(input, init).then(
-              function (r) {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                if (r && r.ok) resolve(r);
-                else {
-                  notice();
-                  resolve(okResponse());
-                }
-              },
-              function () {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                notice();
-                resolve(okResponse());
-              },
-            );
-          });
+          var isHealth = /\/health(\?|$)/.test(url);
+          if (isHealth) armSlow();
+          var p = realFetch(input, init);
+          if (!p || typeof p.then !== 'function') return p;
+          return p.then(
+            function (r) {
+              if (isHealth) {
+                if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+                if (r && r.ok) removeBar();
+                else if (r && r.status >= 500) paint();
+              } else if (r && r.status >= 500) {
+                paint();
+              }
+              return r;
+            },
+            function (e) {
+              if (isHealth && slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+              if (isHealth || /\/api\//.test(url)) paint();
+              throw e;
+            },
+          );
         };
       })();
     </script>
@@ -162,6 +184,63 @@
         <img src="/ghars-web/brand/splash-v2-480.png" alt="" fetchpriority="high" decoding="async" />
       </picture>
     </div>
+    <div id="boot-fail" role="alert" hidden>
+      <div class="boot-card">
+        <p>التطبيق مش قادر يفتح.</p>
+        <p class="boot-hint">اتأكد إن فيه إنترنت، وبعدين اضغط إعادة المحاولة.</p>
+        <button type="button" onclick="location.reload()">إعادة المحاولة</button>
+      </div>
+    </div>
+    <script>
+      /* Watchdog: the splash is removed by the app bundle, so a bundle that never runs (a stale cached
+         index.html pointing at an asset a newer deploy replaced, or a WebView that cannot parse it) would
+         leave the splash up forever. After six seconds, or on a script error, show a plain Arabic message
+         with a retry button instead of hanging. Plain ES5 on purpose: it must run in old WebViews. */
+      (function () {
+        var FAIL_MS = 6000;
+        var startedAt = Date.now();
+        var failed = false;
+        function rendered() {
+          var root = document.getElementById('root');
+          return !!(root && root.children && root.children.length);
+        }
+        function show(reason) {
+          if (failed || rendered()) return;
+          failed = true;
+          var splash = document.getElementById('splash');
+          var box = document.getElementById('boot-fail');
+          if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+          if (box) {
+            box.hidden = false;
+            if (reason) box.setAttribute('data-reason', String(reason).slice(0, 160));
+          }
+        }
+        window.__gharsBootFail = show;
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event && event.target;
+            var isScript = !!(target && target.tagName === 'SCRIPT');
+            var isRuntime = !!(event && typeof event.message === 'string' && event.message);
+            if (isScript || isRuntime) show((target && target.src) || (event && event.message) || 'error');
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function () { show('promise'); });
+        var timer = window.setInterval(function () {
+          if (rendered()) {
+            window.clearInterval(timer);
+            var box = document.getElementById('boot-fail');
+            if (box && !box.hidden) box.hidden = true;
+            return;
+          }
+          if (Date.now() - startedAt >= FAIL_MS) {
+            window.clearInterval(timer);
+            show('timeout');
+          }
+        }, 400);
+      })();
+    </script>
     <div id="root"></div>
   </body>
 </html>
